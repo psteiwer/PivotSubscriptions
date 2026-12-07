@@ -13,6 +13,8 @@ Property UserName As %String(MAXLEN = 128) [ InitialExpression = {$username} ];
 
 Property Pivot As %String(MAXLEN = 512);
 
+Property DayOfMonth As %String;
+
 Property DayOfWeek As %String;
 
 Property Hour As %Integer(MAXVAL = 23, MINVAL = 0);
@@ -36,7 +38,7 @@ Property RunOnce As %Boolean;
 Property TableError As %Status [ InitialExpression = {$$$OK} ];
 
 /// Takes in info about an Alert Task and logs the information to the TaskLog
-ClassMethod CreateEvent(pType, pSubscriptionId, pUser, pPivot, pDayOfWeek, pHour, pMinute, pFormat, pEmails, pName, pRunOnce, ByRef pEvent) As %Status
+ClassMethod CreateEvent(pType, pSubscriptionId, pUser, pPivot, pDayOfMonth, pDayOfWeek, pHour, pMinute, pFormat, pEmails, pName, pRunOnce, ByRef pEvent) As %Status
 {
 	Set tSC=$$$OK
 	
@@ -48,6 +50,7 @@ ClassMethod CreateEvent(pType, pSubscriptionId, pUser, pPivot, pDayOfWeek, pHour
 	Set tEventLog.Name=pName
 	Set tEventLog.RunOnce=pRunOnce
 
+	Set tEventLog.DayOfMonth=pDayOfMonth
 	Set tEventLog.DayOfWeek=pDayOfWeek
 	Set tEventLog.Hour=pHour
 	Set tEventLog.Minute=pMinute
@@ -72,10 +75,11 @@ Method UpdateStatus(pStatus) As %Status
 	Quit tSC
 }
 
-Method UpdateEvent(pDayOfWeek, pHour, pMinute, pFormat, pEmails, pName, pRunOnce) As %Status
+Method UpdateEvent(pDayOfMonth, pDayOfWeek, pHour, pMinute, pFormat, pEmails, pName, pRunOnce) As %Status
 {
 	Set tSC=$$$OK
 
+	Set ..DayOfMonth=pDayOfMonth
 	Set ..DayOfWeek=pDayOfWeek
 	Set ..Hour=pHour
 	Set ..Minute=pMinute
@@ -164,6 +168,9 @@ Storage Default
 </Value>
 <Value name="18">
 <Value>TableError</Value>
+</Value>
+<Value name="19">
+<Value>DayOfMonth</Value>
 </Value>
 </Data>
 <DataLocation>^PivotSubscriptions.EventLogD</DataLocation>

@@ -43,7 +43,8 @@ XData dialogBody [ XMLNamespace = "http://www.intersystems.com/zen" ]
 <label id="Name" label="Subscription name: "/>
 <text id="SubscriptionName" size="40"/>
 <radioSet id="RunOnce" label="Run Once?" displayList="No,Yes" valueList="0,1" value="0"/>
-<select id="Preset" label="Preset Schedules" displayList="Weekdays,Weekends,Twice Weekly,Three Times Weekly" valueList="0,1,2,3" onchange="zenPage.updateSchedule();"/>
+<select id="Preset" label="Preset Schedules" displayList="Weekdays,Weekends,Twice Weekly,Three Times Weekly,Monthly" valueList="0,1,2,3,4" onchange="zenPage.updateSchedule();"/>
+<multiSelectSet id="DayOfMonth" hidden="true" label="Day(s) of Month" layout="horizontal" valueList="1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31"/>
 <multiSelectSet id="DayOfWeek" label="Day(s) Of Week" layout="horizontal" displayList="Sunday,Monday,Tuesday,Wednesday,Thursday,Friday,Saturday" valueList="0,1,2,3,4,5,6"/>
 <hgroup>
 	<select id="Hour" label="Hour" displayList="00,01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16,17,18,19,20,21,22,23" valueList="0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23" value="12"/>
@@ -81,6 +82,7 @@ Method %OnAfterCreatePage() As %Status
 	If ..SubscriptionId'=0 {
 		Set tSubscription=##class(PivotSubscriptions.Subscription).%OpenId(..SubscriptionId)
 		Set ..%GetComponentById("SubscriptionId").value=..SubscriptionId
+		Set ..%GetComponentById("DayOfMonth").value=tSubscription.DayOfMonth
 		Set ..%GetComponentById("DayOfWeek").value=tSubscription.DayOfWeek
 		Set ..%GetComponentById("Hour").value=tSubscription.Hour
 		Set ..%GetComponentById("Minute").value=tSubscription.Minute
@@ -141,6 +143,12 @@ Method %OnAfterCreatePage() As %Status
 	} ElseIf tDayOfWeek.value="1,3,5" {
 		Set tPreset.value=3
 	}	
+	Set tDayOfMonth=..%GetComponentById("DayOfMonth")
+	If tDayOfMonth.value'="" {
+		Set tPreset.value=4
+		Set tDayOfWeek.hidden=1
+		Set tDayOfMonth.hidden=0
+	}
 
 	Quit $$$OK
 }
@@ -156,8 +164,15 @@ ClientMethod ondialogFinish(action) As %Boolean [ Language = javascript ]
 			alert($$$Text('Please enter a subscription name.'));
 			return false;
 		}
+		var dayofmonth=zen('DayOfMonth').getValue();
+		var dayofmonthhidden=zen('DayOfMonth').getProperty("hidden");
+		if ((dayofmonth=="") && !dayofmonthhidden) {
+			alert($$$Text('Please select at least 1 day of month.'));
+			return false;
+		}
 		var dayofweek=zen('DayOfWeek').getValue();
-		if (dayofweek=="") {
+		var dayofweekhidden=zen('DayOfWeek').getProperty("hidden");
+		if ((dayofweek=="") && !dayofweekhidden){
 			alert($$$Text('Please select at least 1 day of week.'));
 			return false;
 		}
@@ -185,7 +200,7 @@ ClientMethod ondialogFinish(action) As %Boolean [ Language = javascript ]
 		var emailtext=zen('CustomEmailText').getValue();
 		var runonce=zen('RunOnce').getValue();
 		
-		var status=zenPage.EditSubscription(subscriptionid,pivotName,dayofweek,hour,minute,emails,format,name,emailtext,runonce);
+		var status=zenPage.EditSubscription(subscriptionid,pivotName,dayofmonth,dayofweek,hour,minute,emails,format,name,emailtext,runonce);
 
 		if (status!=1) {
 			alert("Error during save, see Event Log for more details.");
@@ -203,7 +218,7 @@ ClientMethod getDialogValue() [ Language = javascript ]
 	return '';
 }
 
-Method EditSubscription(pSubscriptionId, pPivot, pDayOfWeek, pHour, pMinute, pEmails, pFormat, pName, pEmailText, pRunOnce) As %Status [ ZenMethod ]
+Method EditSubscription(pSubscriptionId, pPivot, pDayOfMonth, pDayOfWeek, pHour, pMinute, pEmails, pFormat, pName, pEmailText, pRunOnce) As %Status [ ZenMethod ]
 {
 	Set tSC=$$$OK
   
@@ -218,8 +233,9 @@ Method EditSubscription(pSubscriptionId, pPivot, pDayOfWeek, pHour, pMinute, pEm
 		Set tEventType="create"
 	}
 	
-	Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent(tEventType,pSubscriptionId,$username,tSubscription.Pivot,tSubscription.DayOfWeek,tSubscription.Hour,tSubscription.Minute,tSubscription.Format,tSubscription.Emails,tSubscription.Name,tSubscription.RunOnce,.tEvent)
+	Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent(tEventType,pSubscriptionId,$username,tSubscription.Pivot,tSubscription.DayOfMonth,tSubscription.DayOfWeek,tSubscription.Hour,tSubscription.Minute,tSubscription.Format,tSubscription.Emails,tSubscription.Name,tSubscription.RunOnce,.tEvent)
 	
+	Set tSubscription.DayOfMonth=pDayOfMonth
 	Set tSubscription.DayOfWeek=pDayOfWeek
 	Set tSubscription.Hour=pHour
 	Set tSubscription.Minute=pMinute
@@ -241,7 +257,7 @@ Method EditSubscription(pSubscriptionId, pPivot, pDayOfWeek, pHour, pMinute, pEm
 	Set tSC=tSubscription.%Save()
 	Do tEvent.UpdateStatus(tSC)
 	If tSC {
-		Do tEvent.UpdateEvent(pDayOfWeek,pHour,pMinute,pFormat,pEmails,pName,pRunOnce)
+		Do tEvent.UpdateEvent(pDayOfMonth,pDayOfWeek,pHour,pMinute,pFormat,pEmails,pName,pRunOnce)
 	}
 
 	Quit tSC
@@ -352,6 +368,7 @@ ClientMethod updateSchedule() [ Language = javascript ]
 {
 	var schedule=zen('Preset');
 	var dayofweek=zen('DayOfWeek');
+	var dayofmonth=zen('DayOfMonth');
 
 	switch(parseInt(schedule.value)) {
 		case 0:
@@ -366,10 +383,25 @@ ClientMethod updateSchedule() [ Language = javascript ]
 		case 3:
 			dayofweek.setProperty("value","1,3,5")
 			break;
+		case 4:
+			dayofweek.setProperty("value","")
+			break;
 		default:
 			break;
 	}
+	
+	dayofmonth.setProperty("value","")
+
+	if (parseInt(schedule.value)==4) {
+		dayofweek.setProperty("hidden",true);
+		dayofmonth.setProperty("hidden",false);
+	} else {
+		dayofweek.setProperty("hidden",false);
+		dayofmonth.setProperty("hidden",true);
+	}
+
 	dayofweek.updateValue();
+	dayofmonth.updateValue();
 }
 
 ClientMethod customFilter() [ Language = javascript ]

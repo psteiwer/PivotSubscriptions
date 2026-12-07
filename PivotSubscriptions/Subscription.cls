@@ -7,7 +7,9 @@ Property CreatedBy As %String;
 
 Property Pivot As %String(MAXLEN = "") [ Required ];
 
-Property DayOfWeek As %String [ Required ];
+Property DayOfMonth As %String;
+
+Property DayOfWeek As %String;
 
 Property Hour As %Integer(MAXVAL = 23, MINVAL = 0) [ Required ];
 
@@ -31,14 +33,14 @@ Method Unsubscribe(pEmail) As %Status
 {
     Set tSC=$$$OK
 
-    Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent("unsubscribe",..%Id(),$username,..Pivot,..DayOfWeek,..Hour,..Minute,..Format,pEmail,..Name,..RunOnce,.tEvent)
+    Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent("unsubscribe",..%Id(),$username,..Pivot,..DayOfMonth,..DayOfWeek,..Hour,..Minute,..Format,pEmail,..Name,..RunOnce,.tEvent)
 
     Set tEmailList=$LFS(..Emails,",")
 
     If $LL(tEmailList)=1 {
         If ..Emails=pEmail {
             // This is the only Email for the subscription, delete subscription
-            Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent("delete",..%Id(),$username,..Pivot,..DayOfWeek,..Hour,..Minute,..Format,..Emails,..Name,..RunOnce,.tDeleteEvent)
+            Set tSC=##class(PivotSubscriptions.EventLog).CreateEvent("delete",..%Id(),$username,..Pivot,..DayOfMonth,..DayOfWeek,..Hour,..Minute,..Format,..Emails,..Name,..RunOnce,.tDeleteEvent)
             Set tSC=##class(PivotSubscriptions.Subscription).%DeleteId(..%Id())
             Do tDeleteEvent.UpdateStatus(tSC)
             Do tEvent.UpdateStatus(tSC)
@@ -75,7 +77,11 @@ ClassMethod GetScheduleDisplay(pID = "") As %String [ SqlProc ]
 	Set tSubscription=##class(PivotSubscriptions.Subscription).%OpenId(pID)
     Quit:'$ISOBJECT(tSubscription) tDisplay
 
-    Set tDisplay=##class(PivotSubscriptions.EventLog).DayOfWeekDisplay(tSubscription.DayOfWeek)_"@"_tSubscription.Hour_":"_$REPLACE($JUSTIFY(tSubscription.Minute,2)," ",0)
+    If tSubscription.DayOfMonth'="" {
+        Set tDisplay="Monthly Date(s): "_tSubscription.DayOfMonth_" @"_tSubscription.Hour_":"_$REPLACE($JUSTIFY(tSubscription.Minute,2)," ",0)
+    } Else {
+        Set tDisplay=##class(PivotSubscriptions.EventLog).DayOfWeekDisplay(tSubscription.DayOfWeek)_"@"_tSubscription.Hour_":"_$REPLACE($JUSTIFY(tSubscription.Minute,2)," ",0)
+    }
 
 	Quit tDisplay
 }
@@ -123,6 +129,9 @@ Storage Default
 </Value>
 <Value name="12">
 <Value>RunOnce</Value>
+</Value>
+<Value name="13">
+<Value>DayOfMonth</Value>
 </Value>
 </Data>
 <DataLocation>^PivotSubscriptions.SubD</DataLocation>
